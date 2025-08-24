@@ -1,0 +1,81 @@
+Written reflection on the quality of the API — PFP Persons Endpoint (https://pfp-api.acdh-ch-dev.oeaw.ac.at/persons)
+
+1) Context & Goal
+This reflection evaluates the usability and quality of the PFP Persons API endpoint from a frontend developer’s perspective (Vue 3 + TypeScript).
+
+2) Test Environment & Procedure
+	- Client: Vue 3 + TS (Vite dev server), simple search UI.
+	- API requests routed via a Vite proxy (/api → https://pfp-api.acdh-ch-dev.oeaw.ac.at) because direct browser requests are blocked by missing CORS headers.
+
+3) Positive Aspects
+	- An OpenAPI/Swagger UI ("/docs") is available with sample requests and parameter list.
+	- Responses use a consistent paging wrapper (items, page, size, total, pages).
+	- Stable base paths exist (/persons, /person/{uuid}).
+
+4) Weaknesses & Inconsistencies
+	A) CORS
+	- Direct browser access fails due to missing `Access-Control-Allow-Origin`. A proxy is required for frontend development.
+
+	B) Pagination (page / size)
+	- Expected: "size=5" should return 5 items per page; "page=2" should return a different slice.
+	- Observed: size is ignored (commonly items.length = 100 regardless of request).
+				page does not change results (page=1 and page=2 return identical items).
+
+	C) Field Meanings
+	- The field “uuid” actually contains a full resource URI, not a plain UUID.
+
+	D) Label  
+	- The API consistently provides the display name in sources[0].label, not as a top-level field.
+
+	E) Filtering Datasets
+	- The datasets parameter does provide allowed values, but only as full URIs. While technically clear, this is not developer-friendly.
+
+	F) Semantics & Limits
+	- Pagination is 1-based (inferred, not documented).
+	- No documented maximum for size (appears capped at ~100).
+
+5) Undocumented or Ambiguous Points
+	- No authoritative list of fields supported by order_by.
+	- Pagination semantics unclear (deterministic ordering? filters required?).
+	- CORS policy not mentioned — critical for browser clients.
+
+6) Suggested Improvements (prioritized)
+	1. Add CORS headers (e.g. `Access-Control-Allow-Origin: *` or specific origins for dev).
+	2. Make pagination consistent:
+		- Respect incoming page/size strictly.
+		- Ensure size == items.length (except on last page).
+		- Document limits (e.g. max size = 100).
+	3. Provide stable default ordering and list supported order_by fields.
+	4. Clarify the data model:
+		- Rename “uuid” to “id”/“uri” or document that it is a URI.
+		- Provide a reliable top-level label.
+	5. Instead of nesting, a top-level label or explicit documentation would simplify client code.
+	6. For filtering datasets provide short identifiers (e.g. pmb, oebl) or clearer documentation that the full URI must be used.
+	6. Expand documentation:
+		- Show examples with multiple pages of the same query.
+		- Enumerate datasets values.
+		- Include error examples (400) and limits.
+	7. Optional: Support field selection (fields=uuid,label,sources) or cursor pagination.
+
+7) Client Workarounds (for this task)
+	- CORS: solved via local Vite proxy.
+	- Pagination: load up to 100 results once and paginate client-side.
+	- Label handling: fall back to sources[0].label if no top-level label exists.
+
+8) Open Questions for the API
+	- Which fields are officially supported in order_by?
+	- Is pagination capped (size ≤ 100)?
+	- Should “uuid” always be treated as a URI? Is there also a plain ID?
+	- Will CORS be enabled for public/browser access?
+
+9) Mini Test Protocol
+	- GET /persons?size=5
+		→ 100 items returned.
+	- GET /persons?label=a&page=1 and GET /persons?label=a&page=2
+		→ return the same items
+	- GET /persons?page=1&size=50
+		→ return same results as without params.
+   (Observed via DevTools; UI shows reported serverPage/size/total/pages for comparison.)
+
+10) Conclusion
+   The API is usable (secure, documented, structured) but incomplete in critical aspects (CORS, pagination behavior, field semantics). Improvements above would greatly enhance reliability and frontend developer experience.
